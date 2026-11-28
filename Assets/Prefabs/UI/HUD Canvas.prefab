@@ -955,11 +955,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FrogGame.UI.PlayerHUD
   healthSlider: {fileID: 4677084282094367556}
   healthBarHitImage: {fileID: 4713741320161514963}
-  frogFaceHitImage: {fileID: 6479189435450070080}
   healthBarHitSprites: []
   hitFlashCount: 3
   hitFlashInterval: 0.08
+  frogNormalImage: {fileID: 6724804308591657432}
   shieldIcon: {fileID: 6946898125938642797}
+  frogFaceHitImage: {fileID: 6479189435450070080}
   arrowHudContainer: {fileID: 5988759791620151272}
   arrowText: {fileID: 436933041606082295}
   stunHudContainer: {fileID: 2827880206289939120}
@@ -1483,7 +1484,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 0
-  m_AspectRatio: 1.7774935
+  m_AspectRatio: 1.7767296
 --- !u!114 &4187686366199071102
 MonoBehaviour:
   m_ObjectHideFlags: 0
