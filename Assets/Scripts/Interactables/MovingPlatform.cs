@@ -5,8 +5,8 @@ namespace FrogGame.Gameplay
 
     /// <summary>
     /// Trigger-based moving platform for top-down gameplay.
-    /// Supports bi-directional travel (Point A <-> Point B), carries the player smoothly via Rigidbody2D deltas,
-    /// and resets cleanly to the current trip's origin shore upon player drowning.
+    /// Supports bi-directional or one-way travel, optional containment colliders while moving,
+    /// and auto-boarding at scene start for level-entry boat transitions.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
     [RequireComponent(typeof(Collider2D))]
@@ -20,6 +20,16 @@ namespace FrogGame.Gameplay
         [SerializeField] private float speed = 2.5f;
         [SerializeField] private float waitTimeAtWaypoints = 0.5f;
         [SerializeField] private PlatformMode mode = PlatformMode.Always;
+        [Tooltip("If enabled, the platform stays permanently at Point B upon arrival.")]
+        [SerializeField] private bool oneWay = false;
+
+        [Header("Boat / Level Transition Settings")]
+        [Tooltip("Parent GameObject holding solid perimeter colliders to keep the player inside the boat while moving.")]
+        [SerializeField] private GameObject boundaryCollidersContainer;
+        [Tooltip("If enabled, starts at Point A with the player already aboard, moving automatically to Point B with containment active.")]
+        [SerializeField] private bool startWithPlayerBoarded = false;
+        [Tooltip("Optional transition trigger fired automatically when reaching Point B.")]
+        [SerializeField] private LevelTransitionTrigger arrivalSceneTrigger;
 
         [Header("3x3 Center Tile Detection")]
         [Tooltip("Max distance from platform center (0,0) to consider the player is on the center tile.")]
@@ -27,7 +37,7 @@ namespace FrogGame.Gameplay
 
         private Rigidbody2D rb;
         private Vector3 targetPosition;
-        private Vector3 currentOrigin; // Dynamic origin shore for current trip
+        private Vector3 currentOrigin;
 
         private Transform playerTransform;
         private Rigidbody2D playerRb;
@@ -38,6 +48,7 @@ namespace FrogGame.Gameplay
         private bool isMoving = false;
         private bool isWaiting = false;
         private bool isMovingAudioPlaying = false;
+        private bool hasCompletedOneWay = false;
         private float postRespawnCooldown = 0f;
 
         public PlatformMode Mode => mode;
@@ -49,6 +60,8 @@ namespace FrogGame.Gameplay
             rb = GetComponent<Rigidbody2D>();
             rb.bodyType = RigidbodyType2D.Kinematic;
             rb.useFullKinematicContacts = true;
+
+            SetBoundaryCollidersActive(false);
         }
 
         private void OnEnable()
@@ -72,6 +85,11 @@ namespace FrogGame.Gameplay
             }
 
             ResetToCurrentOrigin();
+
+            if (startWithPlayerBoarded)
+            {
+                BeginBoardedJourney();
+            }
         }
 
         private void Update()
@@ -82,6 +100,28 @@ namespace FrogGame.Gameplay
             }
         }
 
+        /// <summary>
+        /// Starts the platform immediately with the player locked inside until reaching Point B.
+        /// </summary>
+        public void BeginBoardedJourney()
+        {
+            GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+            if (playerObj != null)
+            {
+                playerTransform = playerObj.transform;
+                playerRb = playerObj.GetComponent<Rigidbody2D>();
+                playerBrain = playerObj.GetComponent<PlayerBrain>();
+                playerWaterDetector = playerObj.GetComponent<PlayerWaterDetector>();
+                isPlayerOnPlatform = true;
+            }
+
+            hasCompletedOneWay = false;
+            isWaiting = false;
+            isMoving = true;
+            SetBoundaryCollidersActive(true);
+            StartMovementAudio();
+        }
+
         private void HandlePlayerDrowned()
         {
             isPlayerOnPlatform = false;
@@ -90,7 +130,6 @@ namespace FrogGame.Gameplay
             playerBrain = null;
             playerWaterDetector = null;
 
-            // Brief cooldown prevents immediate re-trigger if the respawn tile borders the dock trigger
             postRespawnCooldown = 0.35f;
 
             if (mode == PlatformMode.OnTrigger)
@@ -106,7 +145,7 @@ namespace FrogGame.Gameplay
         {
             StopAllCoroutines();
             isWaiting = false;
-            isMoving = (mode == PlatformMode.Always);
+            isMoving = (mode == PlatformMode.Always) && !hasCompletedOneWay;
 
             if (pointA != null && pointB != null)
             {
@@ -119,6 +158,8 @@ namespace FrogGame.Gameplay
             transform.position = currentOrigin;
             rb.position = currentOrigin;
             Physics2D.SyncTransforms();
+
+            SetBoundaryCollidersActive(isMoving && mode == PlatformMode.OnTrigger);
 
             if (isMoving)
             {
@@ -140,7 +181,6 @@ namespace FrogGame.Gameplay
 
             rb.MovePosition(newPos);
 
-            // Carry the player in exact lockstep with the Rigidbody2D delta so the platform never leaves them behind
             if (isPlayerOnPlatform && platformDelta != Vector2.zero)
             {
                 if (playerRb != null)
@@ -162,27 +202,39 @@ namespace FrogGame.Gameplay
             }
         }
 
-        /// <summary>
-        /// Commits the reached waypoint as the new origin shore immediately before starting the arrival cooldown,
-        /// and updates the player's safe respawn shore if the player is riding the platform.
-        /// </summary>
         private void OnWaypointReached()
         {
-            // The reached waypoint becomes the new origin for the return trip
+            bool arrivedAtB = isHeadingToB;
+
             isHeadingToB = !isHeadingToB;
             currentOrigin = isHeadingToB ? pointA.position : pointB.position;
             targetPosition = isHeadingToB ? pointB.position : pointA.position;
 
-            if (mode == PlatformMode.OnTrigger && isPlayerOnPlatform && playerWaterDetector != null)
+            if ((mode == PlatformMode.OnTrigger || oneWay) && isPlayerOnPlatform && playerWaterDetector != null)
             {
                 playerWaterDetector.UpdateSafeRespawnNear(currentOrigin);
             }
 
             StopMovementAudio();
 
+            if (oneWay && arrivedAtB)
+            {
+                hasCompletedOneWay = true;
+                isMoving = false;
+                isWaiting = false;
+                SetBoundaryCollidersActive(false);
+
+                if (arrivalSceneTrigger != null)
+                {
+                    arrivalSceneTrigger.LoadNextLevel();
+                }
+                return;
+            }
+
             if (mode == PlatformMode.OnTrigger)
             {
                 isMoving = false;
+                SetBoundaryCollidersActive(false);
             }
 
             StartCoroutine(WaypointCooldownRoutine());
@@ -219,6 +271,8 @@ namespace FrogGame.Gameplay
 
             isPlayerOnPlatform = true;
 
+            if (hasCompletedOneWay) return;
+
             if (mode == PlatformMode.OnTrigger && !isMoving && !isWaiting && postRespawnCooldown <= 0f)
             {
                 float distanceToCenter = Vector2.Distance(other.transform.position, transform.position);
@@ -226,6 +280,7 @@ namespace FrogGame.Gameplay
                 if (distanceToCenter <= centerTileRadius)
                 {
                     isMoving = true;
+                    SetBoundaryCollidersActive(true);
                     StartMovementAudio();
 
                     if (AudioManager.Instance != null)
@@ -245,6 +300,14 @@ namespace FrogGame.Gameplay
             playerRb = null;
             playerBrain = null;
             playerWaterDetector = null;
+        }
+
+        private void SetBoundaryCollidersActive(bool active)
+        {
+            if (boundaryCollidersContainer != null)
+            {
+                boundaryCollidersContainer.SetActive(active);
+            }
         }
 
         private void CachePlayerReferences(Collider2D playerCollider)
