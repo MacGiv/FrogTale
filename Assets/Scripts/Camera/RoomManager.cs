@@ -151,6 +151,13 @@ namespace FrogGame.Camera
         {
             if (isTransitioning || currentRoom == newRoom) return;
 
+            // On initial scene load (currentRoom is null), snap the camera immediately without nudging the player
+            if (currentRoom == null)
+            {
+                SnapToRoom(newRoom, playerTransform.position);
+                return;
+            }
+
             StartCoroutine(TransitionRoutine(newRoom, playerTransform));
         }
 
