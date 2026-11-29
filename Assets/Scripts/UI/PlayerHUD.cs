@@ -7,14 +7,13 @@ namespace FrogGame.UI
     using FrogGame.Gameplay;
 
     /// <summary>
-    /// Displays health, split hit-flash overlays (frog portrait + health bar), arrow ammo, unlocked abilities, and LoL-style radial skill cooldowns on the HUD UI.
+    /// Displays health, mutually exclusive frog portrait states (normal, helmet, damage), arrow ammo, unlocked abilities, and radial skill cooldowns.
     /// </summary>
     public class PlayerHUD : MonoBehaviour
     {
         [Header("Health UI References")]
         [SerializeField] private Slider healthSlider;
         [SerializeField] private Image healthBarHitImage;
-        [SerializeField] private Image frogFaceHitImage;
         [Tooltip("Sprites for the health bar hit overlay indexed by current health (0 = 0 HP, 1 = 1 HP, 2 = 2 HP, 3 = 3 HP).")]
         [SerializeField] private Sprite[] healthBarHitSprites;
         [Min(1)]
@@ -22,8 +21,10 @@ namespace FrogGame.UI
         [Min(0.01f)]
         [SerializeField] private float hitFlashInterval = 0.08f;
 
-        [Header("Shield UI References")]
+        [Header("Frog Portrait References (Mutually Exclusive)")]
+        [SerializeField] private Image frogNormalImage;
         [SerializeField] private Image shieldIcon;
+        [SerializeField] private Image frogFaceHitImage;
 
         [Header("Arrow UI")]
         [SerializeField] private GameObject arrowHudContainer;
@@ -37,12 +38,22 @@ namespace FrogGame.UI
         private float stunCooldownRemaining = 0f;
         private float stunTotalCooldown = 1f;
         private int lastKnownHealth = -1;
+        private bool isShieldEquipped = false;
+        private bool isShowingDamagePortrait = false;
         private Coroutine healthHitCoroutine;
 
         private void Awake()
         {
-            InitializeHitOverlay(healthBarHitImage);
-            InitializeHitOverlay(frogFaceHitImage);
+            InitializeOverlayComponent(healthBarHitImage);
+            InitializeOverlayComponent(frogFaceHitImage);
+            InitializeOverlayComponent(shieldIcon);
+
+            if (frogNormalImage != null && !frogNormalImage.gameObject.activeSelf)
+            {
+                frogNormalImage.gameObject.SetActive(true);
+            }
+
+            RefreshFrogPortrait();
         }
 
         private void OnEnable()
@@ -79,6 +90,7 @@ namespace FrogGame.UI
             UpdateBowVisibility(tracker != null && tracker.HasBow);
             UpdateSneezeVisibility(tracker != null && tracker.HasSneeze);
             ResetStunCooldownVisuals();
+            RefreshFrogPortrait();
         }
 
         private void Update()
@@ -107,29 +119,49 @@ namespace FrogGame.UI
             }
         }
 
-        private void InitializeHitOverlay(Image overlayImage)
+        private void InitializeOverlayComponent(Image targetImage)
         {
-            if (overlayImage == null) return;
+            if (targetImage == null) return;
 
-            if (!overlayImage.gameObject.activeSelf)
+            if (!targetImage.gameObject.activeSelf)
             {
-                overlayImage.gameObject.SetActive(true);
+                targetImage.gameObject.SetActive(true);
             }
 
-            overlayImage.enabled = false;
+            targetImage.enabled = false;
+        }
+
+        /// <summary>
+        /// Ensures only one portrait visual is active at any time: Damage > Helmet > Normal.
+        /// </summary>
+        private void RefreshFrogPortrait()
+        {
+            if (frogFaceHitImage != null)
+            {
+                frogFaceHitImage.enabled = isShowingDamagePortrait;
+            }
+
+            if (shieldIcon != null)
+            {
+                shieldIcon.enabled = !isShowingDamagePortrait && isShieldEquipped;
+            }
+
+            if (frogNormalImage != null)
+            {
+                frogNormalImage.enabled = !isShowingDamagePortrait && !isShieldEquipped;
+            }
         }
 
         private void SetHitOverlaysActive(bool isActive)
         {
+            isShowingDamagePortrait = isActive;
+
             if (healthBarHitImage != null)
             {
                 healthBarHitImage.enabled = isActive;
             }
 
-            if (frogFaceHitImage != null)
-            {
-                frogFaceHitImage.enabled = isActive;
-            }
+            RefreshFrogPortrait();
         }
 
         /// <summary>
@@ -204,10 +236,8 @@ namespace FrogGame.UI
         /// </summary>
         private void UpdateShieldUI(bool isShieldOn)
         {
-            if (shieldIcon != null)
-            {
-                shieldIcon.enabled = isShieldOn;
-            }
+            isShieldEquipped = isShieldOn;
+            RefreshFrogPortrait();
         }
 
         /// <summary>

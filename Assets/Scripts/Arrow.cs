@@ -5,7 +5,7 @@ namespace FrogGame.Gameplay
 
     /// <summary>
     /// Projectile script that moves in a direction and damages enemies or bounces off obstacles and shields.
-    /// Script del proyectil que avanza e inflige daño a enemigos o rebota contra obstáculos y escudos.
+    /// Ignores obstacle colliders overlapping the spawn point at launch so firing flush against walls/trees works in all 4 directions.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
     [RequireComponent(typeof(Collider2D))]
@@ -17,6 +17,10 @@ namespace FrogGame.Gameplay
         [SerializeField] private float maxLifetime = 3f;
         [SerializeField] private float destroyAudioDelay = 2f;
         [SerializeField] private GameObject pickupArrowPrefab;
+
+        [Header("Spawn Wall Clearance")]
+        [Tooltip("Radius around the spawn point used to ignore overlapping wall/tree colliders at launch.")]
+        [SerializeField] private float spawnOverlapRadius = 0.35f;
 
         [Header("Knockback Settings")]
         [SerializeField] private float knockbackForce = 6f;
@@ -45,28 +49,53 @@ namespace FrogGame.Gameplay
         }
 
         /// <summary>
-        /// Initializes arrow velocity and rotation direction.
+        /// Initializes arrow velocity, rotation direction, and ignores obstacle colliders overlapping the spawn origin.
         /// </summary>
         public void Setup(Vector2 direction)
         {
             Vector2 normalizedDir = direction.normalized;
 
-            // Set physics velocity
             rb.linearVelocity = normalizedDir * speed;
 
-            // Rotate visual arrow to facing direction
             float angle = Mathf.Atan2(normalizedDir.y, normalizedDir.x) * Mathf.Rad2Deg;
             transform.rotation = Quaternion.Euler(0f, 0f, angle);
+
+            IgnoreSpawnOverlappingObstacles();
+        }
+
+        private void IgnoreSpawnOverlappingObstacles()
+        {
+            if (col == null) return;
+
+            Collider2D[] initialOverlaps = Physics2D.OverlapCircleAll(transform.position, spawnOverlapRadius, obstacleLayer);
+            for (int i = 0; i < initialOverlaps.Length; i++)
+            {
+                Collider2D overlapCol = initialOverlaps[i];
+                if (overlapCol == null || overlapCol == col) continue;
+
+                // Do not ignore destructible props (bushes/grass) or enemy shields
+                if (overlapCol.GetComponent<Destroyable>() != null) continue;
+                if (((1 << overlapCol.gameObject.layer) & shieldLayer) != 0) continue;
+
+                Physics2D.IgnoreCollision(col, overlapCol, true);
+            }
         }
 
         private void OnTriggerEnter2D(Collider2D collision)
         {
+            ProcessCollision(collision);
+        }
+
+        private void ProcessCollision(Collider2D collision)
+        {
             if (hasHit) return;
 
             int colLayer = 1 << collision.gameObject.layer;
+            bool isObstacle = (colLayer & obstacleLayer) != 0;
+            bool isShield = (colLayer & shieldLayer) != 0;
 
             // 1. Check if hit obstacle, wall, or enemy shield
-            if (((colLayer & obstacleLayer) != 0) || ((colLayer & shieldLayer) != 0))
+            if (isObstacle || isShield)
             {
                 hasHit = true;
 
@@ -135,19 +164,13 @@ namespace FrogGame.Gameplay
             switch (hitSurface)
             {
                 case SurfaceType.Grass:
-
                     AudioManager.Instance.SetArrowHitGrass(gameObject);
-
                     break;
                 case SurfaceType.Metal:
-
                     AudioManager.Instance.SetArrowHitMetal(gameObject);
-
                     break;
                 case SurfaceType.Wood:
-
                     AudioManager.Instance.SetArrowHitWood(gameObject);
-
                     break;
             }
 
