@@ -1402,6 +1402,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Teleport (3)
       objectReference: {fileID: 0}
+    - target: {fileID: 3683401813577331169, guid: 85bc063a51545f44a88b3e870f70d5e9, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 5499835444152826928, guid: 85bc063a51545f44a88b3e870f70d5e9, type: 3}
       propertyPath: m_LocalPosition.x
       value: 7.9
@@ -9600,6 +9604,10 @@ PrefabInstance:
     - target: {fileID: 3683401813577331169, guid: 85bc063a51545f44a88b3e870f70d5e9, type: 3}
       propertyPath: m_Name
       value: Teleport (2)
+      objectReference: {fileID: 0}
+    - target: {fileID: 3683401813577331169, guid: 85bc063a51545f44a88b3e870f70d5e9, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5499835444152826928, guid: 85bc063a51545f44a88b3e870f70d5e9, type: 3}
       propertyPath: m_LocalPosition.x
