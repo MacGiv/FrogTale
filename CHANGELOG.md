@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.12.0] - 2026-11-30
+
+### New
+
+- Seamless cross-scene fade-out and fade-in transitions when moving between levels and menus.
+- Full-screen scrolling leaf overlay transition effect triggered during level exit sequences, with player input automatically locked while transitioning.
+- Boat perimeter containment barriers that activate automatically while sailing so the player cannot fall into the water mid-trip, unlocking once docked at shore.
+- One-way boat travel sequences for level entry and exit transitions, including automatic boarding at the start of the Mangrove level.
+- Additional enemy encounters (including Shielded Foxes) in the Mangrove level and its final approach before the ending sequence.
+
+### Changes
+
+- Removed the hardcoded door sound effect from standard black screen fades so transitions play cleanly across menus and levels.
+- Standardized text fonts across all HUD elements.
+- Arrows fired while standing flush against walls or trees now launch cleanly in all four directions without getting blocked at spawn, while still colliding normally with enemies, shields, and destructible props.
+- Removed the bow ability from the player starting loadout in the Plateau level to enforce intended progression, and disabled debug test teleports.
+- Added missing ground, environmental, and safe water tiles in the Plateau level to ensure accurate shoreline detection and respawns.
+- Repositioned floor switch buttons and filled in missing terrain tiles in the Mangrove level.
+- Adjusted room transition trigger bounds at the exit of Plateau and entry of Mangrove to align with the boat transition sequences.
+
+### Bug Fixes
+
+- Fixed HUD frog portrait layers bleeding through when equipping a helmet or flashing upon taking damage.
+- Fixed an issue where players were nudged 3 tiles upward upon spawning into the Plateau and Mangrove levels.
+
 ## [0.11.0] - 2026-11-24
 
 ### New
