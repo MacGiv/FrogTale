@@ -2,16 +2,21 @@ namespace FrogGame.Gameplay
 {
     using UnityEngine;
     using UnityEngine.SceneManagement;
+    using FrogGame.UI;
 
     /// <summary>
-    /// Triggers a scene transition when the player enters the level exit zone.
+    /// Triggers a scene transition with fade-out (and optional leaf overlay) when the player enters the level exit zone.
     /// </summary>
     [RequireComponent(typeof(Collider2D))]
     public class LevelTransitionTrigger : MonoBehaviour
     {
         [Header("Scene Settings")]
         [Tooltip("Exact name of the scene to load in Build Settings")]
-        [SerializeField] private string targetSceneName = "GameplayTest_Artist_Manglar";
+        [SerializeField] private string targetSceneName = "02_Mangrove";
+
+        [Header("Fade Settings")]
+        [SerializeField] private float fadeOutDuration = 0.6f;
+        [SerializeField] private bool useLeafOverlay = true;
 
         private bool hasTriggered = false;
 
@@ -31,17 +36,28 @@ namespace FrogGame.Gameplay
             }
         }
 
-        private void LoadNextLevel()
+        public void LoadNextLevel()
         {
-            Time.timeScale = 1f;
-
-            if (!string.IsNullOrEmpty(targetSceneName))
+            if (string.IsNullOrEmpty(targetSceneName))
             {
-                SceneManager.LoadScene(targetSceneName);
+                Debug.LogError("[LevelTransitionTrigger] Target Scene Name is not set!");
+                return;
+            }
+
+            PlayerInputHandler inputHandler = FindFirstObjectByType<PlayerInputHandler>();
+            if (inputHandler != null)
+            {
+                inputHandler.DisableInput();
+            }
+
+            if (ScreenFader.Instance != null)
+            {
+                ScreenFader.Instance.TransitionToScene(targetSceneName, fadeOutDuration, useLeafOverlay);
             }
             else
             {
-                Debug.LogError("[LevelTransitionTrigger] Target Scene Name is not set!");
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(targetSceneName);
             }
         }
     }
